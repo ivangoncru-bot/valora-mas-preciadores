@@ -1,6 +1,6 @@
 {
-  "version": "2.5.7",
-  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.7/ValoraMas_Preciadores.zip",
-  "sha256": "30ec08ba1302ad152932a46d79ee0ef35a69f0e97d2c4cd773d83cbe0be7460a",
-  "notes": "v2.5.7: nuevo icono etiqueta de precio morada/naranja con logo Valora Mas."
+  "version": "2.5.8",
+  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.8/ValoraMas_Preciadores.zip",
+  "sha256": "f9831f6c56880a0b66382eae61808b2f6caef984631dbc91314ac158d8a41446",
+  "notes": "v2.5.8: diseno Moderno morado en la app, barra lateral, tarjetas y tema Gigantes."
 }

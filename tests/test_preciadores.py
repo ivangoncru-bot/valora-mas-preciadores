@@ -89,9 +89,9 @@ class TestActualizador(unittest.TestCase):
             with open(manifest_path, encoding="utf-8") as fh:
                 manifest = json.load(fh)
             ok = up.validate_manifest(manifest, cfg)
-            self.assertEqual(ok["version"], "2.5.7")
+            self.assertEqual(ok["version"], "2.5.8")
             self.assertEqual(ok["url"],
-                "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.7/ValoraMas_Preciadores.zip")
+                "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.8/ValoraMas_Preciadores.zip")
             self.assertTrue(up.is_newer(ok["version"], "2.5.2"))
 
     def _zip(self, members):
@@ -403,3 +403,10 @@ class TestPDF(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestTemaUI(unittest.TestCase):
+    def test_temas_valora_y_gigantes(self):
+        from src.ui.theme import theme_for
+        self.assertEqual(theme_for("VALORA_MAS")["sidebar"],"#4b1478")
+        self.assertEqual(theme_for("GIGANTES")["sidebar"],"#064e3b")
+        self.assertEqual(theme_for("OTRO")["name"],"Valora Más")

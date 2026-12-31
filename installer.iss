@@ -1,6 +1,6 @@
 ; Inno Setup 6 - ValoraMas Preciadores
 #ifndef AppVersion
-  #define AppVersion "2.5.7"
+  #define AppVersion "2.5.8"
 #endif
 #define AppName "ValoraMas Preciadores"
 #define AppExe "ValoraMas_Preciadores.exe"

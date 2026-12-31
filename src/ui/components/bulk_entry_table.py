@@ -6,9 +6,10 @@ import os
 from src.logic.financial_calculator import CERTIFICATES, normalize_certificate, parse_price
 from src.paths import user_config_path
 
-class BulkEntryTable(ttk.Frame):
-    def __init__(self, parent):
-        super().__init__(parent)
+class BulkEntryTable(tk.Frame):
+    def __init__(self, parent, on_change=None):
+        super().__init__(parent,bg="white")
+        self.on_change=on_change
         
         self.options_file = user_config_path("dropdown_options.json")
         self.dropdown_options = self.load_options()
@@ -28,18 +29,20 @@ class BulkEntryTable(ttk.Frame):
         self.tree.heading("rubro", text="Rubro")
         self.tree.heading("certificate", text="Certificado")
         
-        self.tree.column("item_id", width=80, anchor=tk.CENTER)
-        self.tree.column("article", width=130, anchor=tk.W)
-        self.tree.column("brand", width=110, anchor=tk.W)
-        self.tree.column("model", width=140, anchor=tk.W)
-        self.tree.column("price", width=80, anchor=tk.E)
-        self.tree.column("ram", width=70, anchor=tk.CENTER)
-        self.tree.column("rom", width=70, anchor=tk.CENTER)
-        self.tree.column("processor", width=100, anchor=tk.CENTER)
-        self.tree.column("company", width=100, anchor=tk.CENTER)
-        self.tree.column("rubro", width=90, anchor=tk.CENTER)
-        self.tree.column("certificate", width=110, anchor=tk.CENTER)
+        self.tree.column("item_id", width=62, minwidth=45, stretch=True, anchor=tk.CENTER)
+        self.tree.column("article", width=104, minwidth=100, stretch=True, anchor=tk.W)
+        self.tree.column("brand", width=92, minwidth=74, stretch=True, anchor=tk.W)
+        self.tree.column("model", width=92, minwidth=87, stretch=True, anchor=tk.W)
+        self.tree.column("price", width=82, minwidth=64, stretch=True, anchor=tk.E)
+        self.tree.column("ram", width=58, minwidth=45, stretch=True, anchor=tk.CENTER)
+        self.tree.column("rom", width=58, minwidth=45, stretch=True, anchor=tk.CENTER)
+        self.tree.column("processor", width=82, minwidth=64, stretch=True, anchor=tk.CENTER)
+        self.tree.column("company", width=72, minwidth=64, stretch=True, anchor=tk.CENTER)
+        self.tree.column("rubro", width=68, minwidth=50, stretch=True, anchor=tk.CENTER)
+        self.tree.column("certificate", width=138, minwidth=120, stretch=True, anchor=tk.CENTER)
         
+        self.tree.tag_configure("odd",background="#ffffff")
+        self.tree.tag_configure("even",background="#f5f0ff")
         scrollbar = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=scrollbar.set)
         
@@ -64,6 +67,7 @@ class BulkEntryTable(ttk.Frame):
         if messagebox.askyesno("Confirmar", "¿Deseas eliminar el registro seleccionado de la lista?"):
             for item in selected_items:
                 self.tree.delete(item)
+            self._notify()
 
     def _show_context_menu(self, event):
         iid = self.tree.identify_row(event.y)
@@ -127,13 +131,21 @@ class BulkEntryTable(ttk.Frame):
         
         price_str = f"${parse_price(price):,.2f}"
         
+        tag="even" if len(self.tree.get_children())%2 else "odd"
         self.tree.insert("", tk.END, values=(
             item_id, article, brand, model, price_str, ram, rom, processor, company, rubro, certificate
-        ))
+        ),tags=(tag,))
+        self._notify()
         
+    def _notify(self):
+        if self.on_change:self.on_change(len(self.tree.get_children()))
+    def apply_theme(self,theme):
+        self.configure(bg=theme["card"])
+        self.tree.tag_configure("even",background=theme["selected"])
     def clear_table(self):
         for item in self.tree.get_children():
             self.tree.delete(item)
+        self._notify()
             
     def get_all_items(self):
         items = []
@@ -196,8 +208,7 @@ class BulkEntryTable(ttk.Frame):
                     self.dropdown_options[col_index].append(new_value)
                     self.save_options() 
             
-            edit_frame.destroy()
-            
+            edit_frame.destroy();self._notify()
         def cancel_edit(event=None):
             edit_frame.destroy()
 

@@ -12,6 +12,7 @@ from datetime import datetime
 from src.logic.financial_calculator import normalize_certificate, parse_price
 from src.paths import app_dir, documents_dir, resource_path
 from src.version import APP_VERSION
+from src.ui.theme import theme_for
 
 from src.ui.components.bulk_entry_table import BulkEntryTable
 from src.ui.components.control_panel import ControlPanel
@@ -46,8 +47,10 @@ class MainDashboard(tk.Tk):
         self.report_callback_exception = self._report_callback_exception
         
         self.title(f"Valora Más - Preciadores v{APP_VERSION}")
-        self.geometry("1100x650")
-        self.minsize(850, 500)
+        self.geometry("1220x760")
+        self.minsize(940, 600)
+        self.theme=theme_for("VALORA_MAS")
+        self.configure(bg=self.theme["bg"])
 
         self.db = DatabaseManager()        
         self._create_layout()
@@ -82,61 +85,100 @@ class MainDashboard(tk.Tk):
             except OSError:
                 pass
 
+    def _button(self,parent,text,command,kind="secondary",**kw):
+        t=self.theme
+        colors={"primary":(t["accent"],"white",t["accent_dark"]),"cta":(t["cta"],"white",t["cta_dark"]),"secondary":("white",t["text"],t["selected"]),"danger":("white","#c62828","#fdecec"),"nav":(t["sidebar"],"#e9ddff",t["sidebar2"]),"nav_active":(t["accent"],"white",t["accent_dark"])}
+        bg,fg,active=colors[kind]
+        b=tk.Button(parent,text=text,command=command,bg=bg,fg=fg,activebackground=active,activeforeground=fg,font=("Segoe UI",10,"bold"),relief="flat",bd=0,cursor="hand2",padx=16,pady=9,highlightthickness=1,highlightbackground=t["border"],**kw)
+        b._kind=kind
+        return b
+    def _card(self,parent):
+        return tk.Frame(parent,bg="white",highlightbackground=self.theme["border"],highlightthickness=1)
     def _create_layout(self):
-        # 1. Top Frame: Database Import
-        db_frame = ttk.Frame(self, padding="10")
-        db_frame.pack(side=tk.TOP, fill=tk.X)
-        
-        self.db_status_label = ttk.Label(db_frame, text="Estado: 🔴 Sin base de datos cargada. Importa un archivo primero.")
-        self.db_status_label.pack(side=tk.LEFT, padx=5)
-        
-        import_btn = ttk.Button(db_frame, text="📁 Importar Excel/CSV", command=self._import_database)
-        import_btn.pack(side=tk.RIGHT, padx=5)
-
-        # 2. Search Frame (Limpio, sin el menú extra de certificado)
-        search_frame = ttk.Frame(self, padding="10")
-        search_frame.pack(side=tk.TOP, fill=tk.X)
-
-        ttk.Label(search_frame, text="ID / Código:").pack(side=tk.LEFT, padx=(0, 5))
-        
-        self.id_entry = ttk.Entry(search_frame, width=25)
-        self.id_entry.pack(side=tk.LEFT, padx=5)
-        self.id_entry.bind("<Return>", lambda event: self._add_scanned_item())
-        self.id_entry.bind("<Control-v>", self._handle_ctrl_v)
-
-        add_btn = ttk.Button(search_frame, text="Agregar a Lista", command=self._add_scanned_item)
-        add_btn.pack(side=tk.LEFT, padx=5)
-
-        paste_btn = ttk.Button(search_frame, text="📋 Pegar Masivo", command=self.paste_bulk_excel)
-        paste_btn.pack(side=tk.LEFT, padx=5)
-
-        clear_btn = ttk.Button(search_frame, text="Limpiar Tabla", command=self._clear_table)
-        clear_btn.pack(side=tk.RIGHT, padx=5)
-
-        # 3. Bottom Frame (Aquí vive el panel de control con los botones de radio)
-        bottom_frame = ttk.Frame(self, padding="10")
-        bottom_frame.pack(side=tk.BOTTOM, fill=tk.X)
-        
-        self.control_panel = ControlPanel(bottom_frame, on_cert_change=self._on_global_cert_changed)
-        self.control_panel.pack(side=tk.LEFT, fill=tk.Y)
-        
-        generate_btn = ttk.Button(bottom_frame, text="GENERAR PDF", command=self._generate_pdf)
-        generate_btn.pack(side=tk.RIGHT, padx=10, pady=20, ipadx=20, ipady=10)
-
-        # 4. Center Frame
-        table_frame = ttk.Frame(self, padding="10")
-        table_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-        
-        self.entry_table = BulkEntryTable(table_frame)
-        self.entry_table.pack(fill=tk.BOTH, expand=True)
-
+        t=self.theme
+        style=ttk.Style(self)
+        try:style.theme_use("clam")
+        except tk.TclError:pass
+        style.configure("Treeview",background="white",fieldbackground="white",foreground=t["text"],rowheight=31,font=("Segoe UI",10),borderwidth=0)
+        style.configure("Treeview.Heading",background=t["heading"],foreground=t["muted"],font=("Segoe UI",9,"bold"),relief="flat",padding=(8,9))
+        style.map("Treeview",background=[("selected",t["selected"])],foreground=[("selected",t["text"])])
+        style.configure("TScrollbar",background=t["border"],troughcolor=t["bg"],borderwidth=0,arrowsize=12)
+        root=tk.Frame(self,bg=t["bg"]);root.pack(fill="both",expand=True)
+        root.columnconfigure(1,weight=1);root.rowconfigure(0,weight=1)
+        # Barra lateral
+        self.sidebar=tk.Frame(root,bg=t["sidebar"],width=218);self.sidebar.grid(row=0,column=0,sticky="nsew");self.sidebar.grid_propagate(False)
+        brand=tk.Frame(self.sidebar,bg=t["sidebar"]);brand.pack(fill="x",padx=20,pady=(24,20))
+        self.brand_icon=tk.Label(brand,text="$",bg=t["cta"],fg="white",font=("Segoe UI",22,"bold"),width=2,height=1);self.brand_icon.pack(side="left")
+        brand_text=tk.Frame(brand,bg=t["sidebar"]);brand_text.pack(side="left",padx=10)
+        tk.Label(brand_text,text="Preciadores",bg=t["sidebar"],fg="white",font=("Segoe UI",15,"bold")).pack(anchor="w")
+        self.brand_branch=tk.Label(brand_text,text="Valora Más",bg=t["sidebar"],fg="#d8c8f5",font=("Segoe UI",10));self.brand_branch.pack(anchor="w")
+        self.nav_buttons=[]
+        for text,cmd,kind in [("Etiquetas",lambda:self.id_entry.focus_set(),"nav_active"),("Inventario",self._import_database,"nav"),("Limpiar lista",self._clear_table,"nav")]:
+            b=self._button(self.sidebar,text,cmd,kind,anchor="w");b.pack(fill="x",padx=16,pady=3);self.nav_buttons.append(b)
+        status_card=tk.Frame(self.sidebar,bg=t["sidebar2"],highlightbackground="#7c5aa8",highlightthickness=1,padx=14,pady=13)
+        status_card.pack(fill="x",padx=16,pady=(28,10))
+        tk.Label(status_card,text="Inventario",bg=t["sidebar2"],fg="white",font=("Segoe UI",11,"bold")).pack(anchor="w")
+        self.db_status_label=tk.Label(status_card,text="Sin base cargada\nImporta un archivo primero.",bg=t["sidebar2"],fg="#e9ddff",font=("Segoe UI",9),justify="left",wraplength=165)
+        self.db_status_label.pack(anchor="w",pady=(5,0))
+        self.status_card=status_card
+        tk.Label(self.sidebar,text=f"v{APP_VERSION}",bg=t["sidebar"],fg="#cbb8ee",font=("Segoe UI",9)).pack(side="bottom",anchor="w",padx=20,pady=18)
+        # Contenido
+        content=tk.Frame(root,bg=t["bg"],padx=24,pady=20);content.grid(row=0,column=1,sticky="nsew")
+        content.columnconfigure(0,weight=1);content.rowconfigure(2,weight=1)
+        self.content=content
+        header=tk.Frame(content,bg=t["bg"]);header.grid(row=0,column=0,sticky="ew")
+        titles=tk.Frame(header,bg=t["bg"]);titles.pack(side="left")
+        tk.Label(titles,text="Generar etiquetas",bg=t["bg"],fg=t["text"],font=("Segoe UI",24,"bold")).pack(anchor="w")
+        tk.Label(titles,text="Busca por ID, revisa precios y genera el PDF.",bg=t["bg"],fg=t["muted"],font=("Segoe UI",10)).pack(anchor="w")
+        self.import_btn=self._button(header,"Importar Excel / CSV",self._import_database,"secondary");self.import_btn.pack(side="right",pady=8)
+        search=self._card(content);search.grid(row=1,column=0,sticky="ew",pady=(16,14));search.columnconfigure(0,weight=1)
+        inner=tk.Frame(search,bg="white",padx=16,pady=13);inner.pack(fill="x");inner.columnconfigure(0,weight=1)
+        tk.Label(inner,text="ID / Código",bg="white",fg=t["muted"],font=("Segoe UI",9,"bold")).grid(row=0,column=0,sticky="w")
+        self.id_entry=tk.Entry(inner,font=("Segoe UI",12),bg="#faf8ff",fg=t["text"],relief="flat",highlightthickness=1,highlightbackground=t["border"],highlightcolor=t["accent"],insertbackground=t["text"])
+        self.id_entry.grid(row=1,column=0,sticky="ew",ipady=8,padx=(0,10))
+        self.id_entry.bind("<Return>",lambda e:self._add_scanned_item());self.id_entry.bind("<Control-v>",self._handle_ctrl_v)
+        self.add_btn=self._button(inner,"Agregar a lista",self._add_scanned_item,"primary");self.add_btn.grid(row=1,column=1,padx=4)
+        self.paste_btn=self._button(inner,"Pegar masivo",self.paste_bulk_excel,"secondary");self.paste_btn.grid(row=1,column=2,padx=4)
+        self.clear_btn=self._button(inner,"Limpiar tabla",self._clear_table,"danger");self.clear_btn.grid(row=1,column=3,padx=(18,0))
+        table_card=self._card(content);table_card.grid(row=2,column=0,sticky="nsew",pady=(0,14))
+        self.entry_table=BulkEntryTable(table_card,on_change=self._update_count);self.entry_table.pack(fill="both",expand=True,padx=8,pady=8)
+        self.control_panel=ControlPanel(content,on_cert_change=self._on_global_cert_changed,on_branch_change=self._apply_branch_theme)
+        self.control_panel.grid(row=3,column=0,sticky="ew")
+        footer=tk.Frame(content,bg=t["bg"]);footer.grid(row=4,column=0,sticky="ew",pady=(14,0))
+        self.count_label=tk.Label(footer,text="0 etiquetas listas",bg=t["bg"],fg=t["muted"],font=("Segoe UI",10,"bold"));self.count_label.pack(side="left",pady=10)
+        self.generate_btn=self._button(footer,"GENERAR PDF",self._generate_pdf,"cta");self.generate_btn.pack(side="right",ipadx=28,ipady=5)
+        self._themed_buttons=[self.import_btn,self.add_btn,self.paste_btn,self.clear_btn,self.generate_btn]+self.nav_buttons
+        self.id_entry.focus_set()
+    def _update_count(self,count):
+        if hasattr(self,"count_label"):self.count_label.config(text=f"{count} etiqueta{'s' if count!=1 else ''} lista{'s' if count!=1 else ''}")
+    def _apply_branch_theme(self,branch):
+        self.theme=theme_for(branch);t=self.theme;self.configure(bg=t["bg"])
+        # Recolorea contenedores principales y botones; tarjetas ya se actualizan en ControlPanel.
+        def walk(w):
+            try:
+                bg=w.cget("bg")
+            except Exception:bg=None
+            # Solo fondos conocidos del tema anterior se cambian por rol aproximado.
+            for child in w.winfo_children():walk(child)
+        self.sidebar.configure(bg=t["sidebar"]);self.brand_branch.configure(text=t["name"],bg=t["sidebar"])
+        self.brand_icon.configure(bg=t["cta"])
+        self.status_card.configure(bg=t["sidebar2"])
+        for child in self.status_card.winfo_children():child.configure(bg=t["sidebar2"])
+        self.content.configure(bg=t["bg"])
+        for b in getattr(self,"_themed_buttons",[]):
+            kind=getattr(b,"_kind","secondary")
+            colors={"primary":(t["accent"],"white",t["accent_dark"]),"cta":(t["cta"],"white",t["cta_dark"]),"secondary":("white",t["text"],t["selected"]),"danger":("white","#c62828","#fdecec"),"nav":(t["sidebar"],"#e9ddff",t["sidebar2"]),"nav_active":(t["accent"],"white",t["accent_dark"])}
+            bg,fg,active=colors[kind];b.configure(bg=bg,fg=fg,activebackground=active,activeforeground=fg,highlightbackground=t["border"])
+        style=ttk.Style(self);style.configure("Treeview.Heading",background=t["heading"],foreground=t["muted"]);style.map("Treeview",background=[("selected",t["selected"])])
+        if hasattr(self,"entry_table"):self.entry_table.apply_theme(t)
+        if hasattr(self,"count_label"):self.count_label.configure(bg=t["bg"],fg=t["muted"])
     def _import_database(self):
         filepath = filedialog.askopenfilename(
             title="Seleccionar inventario",
             filetypes=(("Excel y CSV", "*.xls *.xlsx *.csv"), ("Todos", "*.*")))
         if not filepath:
             return
-        self.db_status_label.config(text="Estado: ⏳ Procesando archivo, por favor espera...")
+        self.db_status_label.config(text="Procesando archivo…\nEspera un momento.")
         self.config(cursor="watch")
         result = queue.Queue()
         threading.Thread(target=lambda: result.put(self.db.load_file(filepath)), daemon=True).start()
@@ -148,7 +190,7 @@ class MainDashboard(tk.Tk):
             self.config(cursor="")
             if total > 0:
                 sm = self.db.last_summary
-                self.db_status_label.config(text=f"Estado: 🟢 Base lista ({total} artículos)")
+                self.db_status_label.config(text=f"Base lista\n{total:,} artículos")
                 messagebox.showinfo("Importación",
                     f"Se cargaron {total} artículos.\n"
                     f"IDs duplicados en otro rubro (se conservan y se preguntará cuál al buscarlos): "
@@ -157,10 +199,10 @@ class MainDashboard(tk.Tk):
                     f"Sin precio válido: {sm.get('sin_precio',0)} · "
                     f"Omitidos: {sm.get('omitidos',0)}")
             elif total == 0:
-                self.db_status_label.config(text="Estado: 🟡 El archivo no trajo artículos válidos; se conservó la base anterior.")
+                self.db_status_label.config(text="Sin artículos válidos\nSe conservó la base anterior.")
                 messagebox.showwarning("Importación", "No se encontraron artículos con precio válido. No se borró la base anterior.")
             else:
-                self.db_status_label.config(text="Estado: 🔴 No se pudo leer el archivo; se conservó la base anterior.")
+                self.db_status_label.config(text="No se pudo leer\nSe conservó la base anterior.")
                 messagebox.showerror("Importación", "No se pudo leer el archivo. Revisa que no esté abierto en Excel y que traiga ID y precio.")
         self.after(150, poll)
 

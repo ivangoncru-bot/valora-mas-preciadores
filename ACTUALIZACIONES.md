@@ -5,7 +5,7 @@ publique así (una sola vez por versión):
 
 ## 1. Sube la versión en el código
 
-En `src/version.py` cambia `APP_VERSION` (ej. `"2.5.7"`), compila con
+En `src/version.py` cambia `APP_VERSION` (ej. `"2.5.8"`), compila con
 `py compilar.py` y comprime **toda** la carpeta
 `dist\ValoraMas_Preciadores` en un zip. El zip debe traer
 `ValoraMas_Preciadores.exe` en la raíz o dentro de una sola carpeta.
@@ -13,8 +13,8 @@ En `src/version.py` cambia `APP_VERSION` (ej. `"2.5.7"`), compila con
 ## 2. Sube el zip a GitHub Releases
 
 En el repo **ivangoncru-bot/valora-mas-preciadores**: **Releases → Draft a new release**, etiqueta
-`v2.5.7`, adjunta el zip y publica. Copia la URL de descarga del zip
-(queda como `https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.7/ValoraMas_Preciadores.zip`).
+`v2.5.8`, adjunta el zip y publica. Copia la URL de descarga del zip
+(queda como `https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.8/ValoraMas_Preciadores.zip`).
 
 > Si el repo es privado, la descarga sin sesión no funcionará; debe ser
 > público o usar otro host HTTPS y agregarlo a
@@ -23,7 +23,7 @@ En el repo **ivangoncru-bot/valora-mas-preciadores**: **Releases → Draft a new
 ## 3. Genera y sube el manifiesto
 
 ```bat
-py generar_manifiesto.py ValoraMas_Preciadores.zip https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.7/ValoraMas_Preciadores.zip "Qué cambió en esta versión"
+py generar_manifiesto.py ValoraMas_Preciadores.zip https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.8/ValoraMas_Preciadores.zip "Qué cambió en esta versión"
 ```
 
 Eso crea `version.json` con versión, URL y **SHA-256** del zip.
@@ -35,8 +35,8 @@ Ejemplo de manifiesto válido:
 
 ```json
 {
-  "version": "2.5.7",
-  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.7/ValoraMas_Preciadores.zip",
+  "version": "2.5.8",
+  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.8/ValoraMas_Preciadores.zip",
   "sha256": "<64 caracteres hex que genera generar_manifiesto.py>",
   "notes": "Correcciones de etiquetas"
 }
@@ -60,9 +60,9 @@ Ejemplo de manifiesto válido:
 
 - El manifiesto viejo (solo `version` y `url`, sin `sha256`) ya **no**
   se acepta: hay que agregarle el `sha256` una vez con el paso 3.
-- El `version.json` entregado con v2.5.7 apunta al asset
-  `v2.5.7/ValoraMas_Preciadores.zip` y su `sha256` es el del zip fuente
-  entregado en `your_files` (`ValoraMas_Preciadores-v2.5.7.zip`, idéntico
+- El `version.json` entregado con v2.5.8 apunta al asset
+  `v2.5.8/ValoraMas_Preciadores.zip` y su `sha256` es el del zip fuente
+  entregado en `your_files` (`ValoraMas_Preciadores-v2.5.8.zip`, idéntico
   a `ValoraMas_Preciadores.zip`): si se publica ese zip como asset hay
   que subirlo **exacto, sin recomprimir**, o el hash no coincidirá.
   Ojo: ese zip es de código fuente (no trae .exe), sirve para instalación
