@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+crash_report.log
+update_log.txt
+_respaldo_*/

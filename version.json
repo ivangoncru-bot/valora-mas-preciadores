@@ -1,0 +1,6 @@
+{
+  "version": "2.5.1",
+  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.1/ValoraMas_Preciadores.zip",
+  "sha256": "5df71b3301f2930de73ee86a22ff95f702e6f665d2f7cc9f1c625ba5dcafaf2d",
+  "notes": "v2.5.1 conectado al repo ivangoncru-bot/valora-mas-preciadores. Publicar el zip fuente exacto entregado (sin recomprimir) como asset ValoraMas_Preciadores.zip del release v2.5.1 para que el sha256 coincida."
+}
