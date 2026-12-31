@@ -10,27 +10,40 @@ import threading
 from datetime import datetime
 
 from src.logic.financial_calculator import normalize_certificate, parse_price
-from src.paths import app_dir
+from src.paths import app_dir, documents_dir
 from src.version import APP_VERSION
 
 from src.ui.components.bulk_entry_table import BulkEntryTable
 from src.ui.components.control_panel import ControlPanel
 from src.data.database_manager import DatabaseManager
 
+def write_error_log(exc, filename="crash_report.log"):
+    log_file = os.path.join(app_dir(), filename)
+    try:
+        with open(log_file, "a", encoding="utf-8") as f:
+            f.write(f"\n=== {datetime.now().isoformat()} ===\n")
+            traceback.print_exception(type(exc), exc, exc.__traceback__, file=f)
+    except OSError:
+        pass
+    return log_file
+
+
 def global_error_handler(exc_type, exc_value, exc_tb):
-    log_file = os.path.join(app_dir(), "crash_report.log")
-    with open(log_file, "w", encoding="utf-8") as f:
-        f.write("=== FATAL ERROR REPORT ===\n")
-        traceback.print_exception(exc_type, exc_value, exc_tb, file=f)
-    
-    print("\n[CRITICAL ERROR] The application crashed.")
-    traceback.print_exception(exc_type, exc_value, exc_tb)
+    try:
+        log_file = os.path.join(app_dir(), "crash_report.log")
+        with open(log_file, "a", encoding="utf-8") as f:
+            f.write(f"\n=== FATAL {datetime.now().isoformat()} ===\n")
+            traceback.print_exception(exc_type, exc_value, exc_tb, file=f)
+    except OSError:
+        pass
+
 
 sys.excepthook = global_error_handler
 
 class MainDashboard(tk.Tk):
     def __init__(self):
         super().__init__()
+        self.report_callback_exception = self._report_callback_exception
         
         self.title(f"Valora Más - Preciadores v{APP_VERSION}")
         self.geometry("1100x650")
@@ -42,6 +55,10 @@ class MainDashboard(tk.Tk):
         self._check_shortcut()
         from src.logic.auto_updater import check_and_update
         self.after(1000, lambda: check_and_update(parent=self))
+
+    def _report_callback_exception(self, exc_type, exc_value, exc_tb):
+        log_file = write_error_log(exc_value)
+        messagebox.showerror("Error", f"Ocurrió un error: {exc_value}\n\nDetalle en: {log_file}", parent=self)
 
     def _check_shortcut(self):
         if not getattr(sys, 'frozen', False):
@@ -275,19 +292,22 @@ shortcut.Save
                 "certificate": item.get("certificate", "SIN CERTIFICADO")
             })
 
-        from src.pdf_engine.core.canvas_renderer import CanvasRenderer
-        
-        user_docs = os.path.join(os.path.expanduser("~"), "Documents")
-        os.makedirs(user_docs, exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        output_pdf = os.path.join(user_docs, f"preciadores_valora_mas_{stamp}.pdf")
-        
+        output_pdf = os.path.join(documents_dir(), f"preciadores_valora_mas_{stamp}.pdf")
         try:
-            print(f"\nGenerando PDF en: '{output_pdf}'...")
+            from src.pdf_engine.core.canvas_renderer import CanvasRenderer
             renderer = CanvasRenderer(output_pdf, settings)
             renderer.generate_pdf(enriched_data)
-            if renderer.warnings:
-                messagebox.showwarning("PDF generado con avisos", "\n".join(renderer.warnings[:20]))
+            if not os.path.isfile(output_pdf) or os.path.getsize(output_pdf) == 0:
+                raise IOError(f"El PDF no quedó creado en {output_pdf}")
+        except Exception as e:
+            log_file = write_error_log(e, "pdf_error.log")
+            messagebox.showerror("Error al generar PDF",
+                f"No se pudo generar el PDF.\n\n{e}\n\nDetalle en: {log_file}")
+            return
+        if renderer.warnings:
+            messagebox.showwarning("PDF generado con avisos", "\n".join(renderer.warnings[:20]))
+        try:
             if platform.system() == "Windows":
                 os.startfile(output_pdf)
             elif platform.system() == "Darwin":
@@ -295,4 +315,5 @@ shortcut.Save
             else:
                 import subprocess; subprocess.Popen(["xdg-open", output_pdf])
         except Exception as e:
-            messagebox.showerror("Error al generar PDF", f"Hubo un problema: {e}")
+            messagebox.showwarning("PDF generado",
+                f"El PDF sí se generó, pero no se pudo abrir solo:\n{output_pdf}\n\n{e}")

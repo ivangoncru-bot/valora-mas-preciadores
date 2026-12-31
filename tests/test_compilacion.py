@@ -23,3 +23,15 @@ class TestEntryPoint(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+class TestExePdf(unittest.TestCase):
+    def test_spec_incluye_reportlab_y_assets(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        spec = open(os.path.join(root, "ValoraMas_Preciadores.spec"), encoding="utf-8").read()
+        for text in ('"assets"', '"reportlab"', '"PIL"', 'collect_submodules("reportlab.graphics.barcode")'):
+            self.assertIn(text, spec)
+    def test_salida_documentos_y_log_visible(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        dash = open(os.path.join(root, "src/ui/main_dashboard.py"), encoding="utf-8").read()
+        self.assertIn("documents_dir()", dash)
+        self.assertIn("pdf_error.log", dash)
+        self.assertNotIn("input(", dash)

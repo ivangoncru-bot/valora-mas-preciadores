@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 datas = [
     ("assets", "assets"),
@@ -14,8 +14,12 @@ hiddenimports = [
     "reportlab.graphics.barcode.code39",
     "reportlab.graphics.barcode.code93",
 ]
-tmp = collect_all("numpy")
-datas += tmp[0]; binaries += tmp[1]; hiddenimports += tmp[2]
+for package in ("numpy", "reportlab", "PIL", "pandas", "openpyxl", "xlrd"):
+    tmp = collect_all(package)
+    datas += tmp[0]; binaries += tmp[1]; hiddenimports += tmp[2]
+hiddenimports += collect_submodules("reportlab.graphics.barcode")
+hiddenimports += ["PIL.Image", "reportlab.pdfbase.pdfmetrics",
+                  "reportlab.lib.fonts", "encodings.idna"]
 
 a = Analysis(
     ["main.py"], pathex=[], binaries=binaries, datas=datas,
