@@ -1,4 +1,4 @@
-# ValoraMás Preciadores v2.5.1
+# ValoraMás Preciadores v2.5.2
 
 Generador de etiquetas de precio (preciadores) para Valora Más y Gigantes.
 Importa inventario Excel/CSV, busca por ID/código, arma la lista y genera

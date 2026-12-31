@@ -2,6 +2,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -88,10 +89,10 @@ class TestActualizador(unittest.TestCase):
             with open(manifest_path, encoding="utf-8") as fh:
                 manifest = json.load(fh)
             ok = up.validate_manifest(manifest, cfg)
-            self.assertEqual(ok["version"], "2.5.1")
+            self.assertEqual(ok["version"], "2.5.2")
             self.assertEqual(ok["url"],
-                "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.1/ValoraMas_Preciadores.zip")
-            self.assertFalse(up.is_newer(ok["version"], "2.5.1"))
+                "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.2/ValoraMas_Preciadores.zip")
+            self.assertTrue(up.is_newer(ok["version"], "2.5.1"))
 
     def _zip(self, members):
         fd, path = tempfile.mkstemp(suffix=".zip"); os.close(fd)
@@ -206,6 +207,40 @@ class TestPDF(unittest.TestCase):
                         for bad in ("CON CERTIFICADO", "PREMIUM", "BÁSICO",
                                     "BASICO", "PREM:", "BÁS:", "PROTEGE"):
                             self.assertNotIn(bad, text, (size, cert, bad))
+
+
+    def test_sin_certificado_precio_visible_id83(self):
+        # Regresión v2.5.2: en 1/8, 1/4, 1/2 y hoja completa el precio,
+        # apartado y ARTICULO USADO salían en blanco sobre blanco.
+        from pypdf import PdfReader
+        from src.pdf_engine.core.canvas_renderer import CanvasRenderer
+        item = {"item_id": "83", "article": "ANILLO", "brand": "NORMAL",
+                "model": "S/M", "price": 3400,
+                "certificate": "SIN CERTIFICADO"}
+        sizes = ["1/8", "1/4", "1/2", "1", "JOYERIA", "COLGANTE",
+                 "CELULARES", "COMPUTO"]
+        with tempfile.TemporaryDirectory() as tmp:
+            for size in sizes:
+                out = os.path.join(tmp, "x.pdf")
+                r = CanvasRenderer(out, {"size": size, "branch": "VALORA_MAS",
+                                         "style": "CLASICO",
+                                         "certificate": "SIN CERTIFICADO"})
+                r.generate_pdf([dict(item)])
+                reader = PdfReader(out)
+                text = "\n".join((pg.extract_text() or "") for pg in reader.pages)
+                for expected in (("$3,400", "$680") if size == "JOYERIA" else ("$3,400", "$680", "$340")):
+                    self.assertIn(expected, text, (size, expected, text))
+                if size not in ("CELULARES", "COMPUTO"):
+                    self.assertIn("8 Sem", text, (size, text))
+                for bad in ("CON CERTIFICADO", "PREMIUM", "BASICO",
+                            "PROTEGE TU PATRIMONIO"):
+                    self.assertNotIn(bad, text, (size, bad, text))
+                if size in ("1/8", "1/4", "1/2", "1"):
+                    stream = reader.pages[0].get_contents().get_data().decode("latin1")
+                    before_price = stream[:stream.index("(PRECIO")]
+                    colors = re.findall(r"([\d.]+ [\d.]+ [\d.]+ rg)", before_price)
+                    self.assertTrue(colors, size)
+                    self.assertEqual(colors[-1], "0 0 0 rg", size)
 
     def test_no_encontrado_no_imprime(self):
         from src.pdf_engine.core.canvas_renderer import CanvasRenderer

@@ -11,8 +11,8 @@ Flujo:
 
 Manifiesto esperado (ver ACTUALIZACIONES.md):
 {
-  "version": "2.5.1",
-  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.1/ValoraMas_Preciadores.zip",
+  "version": "2.5.2",
+  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.2/ValoraMas_Preciadores.zip",
   "sha256": "<64 caracteres hex del zip>",
   "notes": "Qué cambió"
 }

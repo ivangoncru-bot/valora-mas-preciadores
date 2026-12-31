@@ -530,6 +530,9 @@ class CanvasRenderer:
             self._draw_adaptive_text(c, mid_x - 2*mm, y_footer + 5*mm, f"${finances['total_premium']:,.2f}", "Helvetica-Bold", 8.5, 20*mm, "right")
             self._draw_adaptive_text(c, mid_x - 2*mm, y_footer + 1.5*mm, f"${finances['total_basic']:,.2f}", "Helvetica-Bold", 8.5, 20*mm, "right")
 
+        # Sin certificado no se entra al bloque anterior que ponía negro;
+        # sin esto el precio/apartado quedaban en blanco sobre blanco.
+        c.setFillColorRGB(0, 0, 0)
         c.setFont("Helvetica-Bold", 13)
         c.drawString(mid_x + 2*mm, y_price_div + 3.5*mm, "PRECIO:")
         self._draw_adaptive_text(c, x + width - 2*mm, y_price_div + 3*mm, f"${finances['final_price']:,.0f}", "Helvetica-Bold", 22, (width * 0.58)-20*mm, "right")

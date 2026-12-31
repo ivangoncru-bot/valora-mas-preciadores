@@ -1,6 +1,6 @@
 {
-  "version": "2.5.1",
-  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.1/ValoraMas_Preciadores.zip",
-  "sha256": "5df71b3301f2930de73ee86a22ff95f702e6f665d2f7cc9f1c625ba5dcafaf2d",
-  "notes": "v2.5.1 conectado al repo ivangoncru-bot/valora-mas-preciadores. Publicar el zip fuente exacto entregado (sin recomprimir) como asset ValoraMas_Preciadores.zip del release v2.5.1 para que el sha256 coincida."
+  "version": "2.5.2",
+  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.2/ValoraMas_Preciadores.zip",
+  "sha256": "dd03d954e98b6a236fdbea2e1c65b3cfd12a8bd68261be1f7a80ac12cc029461",
+  "notes": "v2.5.2 corrige etiquetas sin certificado: precio de contado, apartado, semanas/pagos y articulo usado ya se muestran en todos los tamanos, sin sello ni precios de certificado. Publicar el zip fuente exacto entregado, sin recomprimir, como asset ValoraMas_Preciadores.zip del release v2.5.2 para que el sha256 coincida."
 }
