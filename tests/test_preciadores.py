@@ -89,9 +89,9 @@ class TestActualizador(unittest.TestCase):
             with open(manifest_path, encoding="utf-8") as fh:
                 manifest = json.load(fh)
             ok = up.validate_manifest(manifest, cfg)
-            self.assertEqual(ok["version"], "2.5.5")
+            self.assertEqual(ok["version"], "2.5.6")
             self.assertEqual(ok["url"],
-                "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.5/ValoraMas_Preciadores.zip")
+                "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.6/ValoraMas_Preciadores.zip")
             self.assertTrue(up.is_newer(ok["version"], "2.5.2"))
 
     def _zip(self, members):
@@ -345,10 +345,10 @@ class TestPDF(unittest.TestCase):
                         # Sin certificado: la caja izquierda ofrece
                         # agregarlo con precios, sin decir que ya lo lleva.
                         for expected in ("AGREGA CERTIFICADO", "BÁSICO",
-                                         "PREMIUM", "NO INCLUIDO",
-                                         "$8,925", "$9,350"):
+                                         "PREMIUM", "$8,925", "$9,350"):
                             self.assertIn(expected, text, (size, cert, expected, text))
-                        for bad in ("CON CERTIFICADO", "PROTEGE"):
+                        for bad in ("CON CERTIFICADO", "PROTEGE", "NO INCLUIDO",
+                                    "PÍDELO EN CAJA"):
                             self.assertNotIn(bad, text, (size, cert, bad))
 
 
@@ -377,11 +377,12 @@ class TestPDF(unittest.TestCase):
                     self.assertIn("8 Sem", text, (size, text))
                 # Oferta en la caja izquierda: 3400 +5% / +10%.
                 for expected in ("AGREGA CERTIFICADO", "BÁSICO: $3,570",
-                                 "PREMIUM: $3,740", "NO INCLUIDO"):
+                                 "PREMIUM: $3,740"):
                     if size == "COMPUTO":
                         expected = expected.replace(": $", " $")
                     self.assertIn(expected, text, (size, expected, text))
-                for bad in ("CON CERTIFICADO", "PROTEGE TU PATRIMONIO"):
+                for bad in ("CON CERTIFICADO", "PROTEGE TU PATRIMONIO",
+                            "NO INCLUIDO", "PÍDELO EN CAJA"):
                     self.assertNotIn(bad, text, (size, bad, text))
                 if size in ("1/8", "1/4", "1/2", "1"):
                     stream = reader.pages[0].get_contents().get_data().decode("latin1")

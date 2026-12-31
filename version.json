@@ -1,6 +1,6 @@
 {
-  "version": "2.5.5",
-  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.5/ValoraMas_Preciadores.zip",
-  "sha256": "f938a7e329fb4669c0955eae278293c9305961d84e473aa1f1c50448252561c9",
-  "notes": "v2.5.5: instalador Inno Setup sin administrador en LocalAppData, acceso escritorio, desinstalador y configuracion conservada."
+  "version": "2.5.6",
+  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.6/ValoraMas_Preciadores.zip",
+  "sha256": "7331cd45dc4c103bd567432c94f174ecdaaee1a5c15d85a86742550593f723fc",
+  "notes": "v2.5.6: etiqueta sin certificado solo ofrece AGREGA CERTIFICADO basico/premium, sin texto NO INCLUIDO."
 }

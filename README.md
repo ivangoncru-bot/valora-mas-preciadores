@@ -1,4 +1,4 @@
-# ValoraMás Preciadores v2.5.5
+# ValoraMás Preciadores v2.5.6
 
 Generador de etiquetas de precio (preciadores) para Valora Más y Gigantes.
 Importa inventario Excel/CSV, busca por ID/código, arma la lista y genera
@@ -59,8 +59,7 @@ SHA-256 obligatorio, respaldo y restauración si algo falla).
   base y la etiqueta no dice que ya lo lleva (sin "con certificado", sin
   sello y sin "PROTEGE TU PATRIMONIO"). La caja izquierda que quedaba
   vacía ahora **ofrece agregarlo**: "AGREGA CERTIFICADO" con el precio
-  total BÁSICO (+5%) y PREMIUM (+10%) y la aclaración "NO INCLUIDO ·
-  PÍDELO EN CAJA", en todos los tamaños (en Cómputo va como franja bajo
+  total BÁSICO (+5%) y PREMIUM (+10%), en todos los tamaños (en Cómputo va como franja bajo
   el precio). Valores válidos: `SIN CERTIFICADO`, `BASICO`, `PREMIUM`.
 - **IDs duplicados metal/varios**: si el mismo ID viene en dos rubros se
   conservan ambos artículos. El rubro se lee de la columna `RUBRO`,

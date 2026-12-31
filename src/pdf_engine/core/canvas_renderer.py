@@ -77,14 +77,13 @@ class CanvasRenderer:
         return f"${value:,.0f}" if float(value).is_integer() else f"${value:,.2f}"
 
     def _draw_certificate_offer(self, c, center_x, top_y, max_width, finances,
-                                heading_size, price_size, note_size, line_gap,
-                                note="NO INCLUIDO \u00b7 P\u00cdDELO EN CAJA"):
+                                heading_size, price_size, note_size, line_gap):
         """Oferta de certificado para etiquetas SIN certificado.
 
         Ocupa la caja izquierda que quedaba vac\u00eda. Dice \u00abAGREGA
         CERTIFICADO\u00bb con el precio total b\u00e1sico/premium (la misma
-        l\u00f3gica de siempre: +5% / +10% sobre el precio base) y aclara
-        que no viene incluido: nunca dice que la prenda ya lo lleva,
+        l\u00f3gica de siempre: +5% / +10% sobre el precio base): nunca
+        dice que la prenda ya lo lleva,
         no lleva sello ni \u00abPROTEGE TU PATRIMONIO\u00bb.
         """
         lines = [
@@ -93,9 +92,8 @@ class CanvasRenderer:
              price_size, (0, 0, 0)),
             (f"PREMIUM: {self._offer_money(finances['total_premium'])}",
              price_size, (0, 0, 0)),
-            (note, note_size, self.valora_purple),
         ]
-        y = top_y
+        y = top_y - line_gap / 2
         for text, size, color in lines:
             c.setFillColorRGB(*color)
             self._draw_adaptive_text(c, center_x, y, text,
@@ -321,7 +319,7 @@ class CanvasRenderer:
             self._draw_certificate_offer(
                 c, x + width/4, line_ribbon_bottom_y - 2.2*mm,
                 (width/2) - 2*mm, finances, heading_size=3, price_size=3,
-                note_size=2.4, line_gap=2.7*mm, note="NO INCLUIDO")
+                note_size=2.4, line_gap=2.7*mm)
 
         c.setFillColorRGB(0, 0, 0)
         c.setFont("Helvetica-Bold", 3.5)
@@ -719,7 +717,7 @@ class CanvasRenderer:
             self._draw_certificate_offer(
                 c, x + w_left/2, spec_box_y + 10.6*mm, w_left - 2*mm,
                 finances, heading_size=5, price_size=5.5, note_size=4.5,
-                line_gap=3.1*mm, note="NO INCLUIDO")
+                line_gap=3.1*mm)
 
         c.setDash(1, 1.5)
         c.line(x + w_left, spec_box_y + 8.5*mm, x + width, spec_box_y + 8.5*mm)
@@ -834,8 +832,7 @@ class CanvasRenderer:
             self._draw_adaptive_text(
                 c, x + width/2, y_caract + 7*mm,
                 f"AGREGA CERTIFICADO: BÁSICO {self._offer_money(finances['total_basic'])}"
-                f" \u00b7 PREMIUM {self._offer_money(finances['total_premium'])}"
-                " \u00b7 NO INCLUIDO, PÍDELO EN CAJA",
+                f" \u00b7 PREMIUM {self._offer_money(finances['total_premium'])}",
                 "Helvetica-Bold", 8, width - 4*mm, "center")
             c.setFillColorRGB(0, 0, 0)
 
