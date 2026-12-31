@@ -89,9 +89,9 @@ class TestActualizador(unittest.TestCase):
             with open(manifest_path, encoding="utf-8") as fh:
                 manifest = json.load(fh)
             ok = up.validate_manifest(manifest, cfg)
-            self.assertEqual(ok["version"], "2.5.6")
+            self.assertEqual(ok["version"], "2.5.7")
             self.assertEqual(ok["url"],
-                "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.6/ValoraMas_Preciadores.zip")
+                "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.7/ValoraMas_Preciadores.zip")
             self.assertTrue(up.is_newer(ok["version"], "2.5.2"))
 
     def _zip(self, members):
