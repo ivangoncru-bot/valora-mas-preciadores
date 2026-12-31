@@ -13,7 +13,7 @@ class BulkEntryTable(ttk.Frame):
         self.options_file = user_config_path("dropdown_options.json")
         self.dropdown_options = self.load_options()
         
-        self.columns = ("item_id", "article", "brand", "model", "price", "ram", "rom", "processor", "company", "certificate")
+        self.columns = ("item_id", "article", "brand", "model", "price", "ram", "rom", "processor", "company", "rubro", "certificate")
         self.tree = ttk.Treeview(self, columns=self.columns, show="headings", selectmode="browse")
         
         self.tree.heading("item_id", text="ID / Código")
@@ -25,6 +25,7 @@ class BulkEntryTable(ttk.Frame):
         self.tree.heading("rom", text="ROM (GB)")
         self.tree.heading("processor", text="Procesador")
         self.tree.heading("company", text="Compañía")
+        self.tree.heading("rubro", text="Rubro")
         self.tree.heading("certificate", text="Certificado")
         
         self.tree.column("item_id", width=80, anchor=tk.CENTER)
@@ -36,7 +37,8 @@ class BulkEntryTable(ttk.Frame):
         self.tree.column("rom", width=70, anchor=tk.CENTER)
         self.tree.column("processor", width=100, anchor=tk.CENTER)
         self.tree.column("company", width=100, anchor=tk.CENTER)
-        self.tree.column("certificate", width=90, anchor=tk.CENTER)
+        self.tree.column("rubro", width=90, anchor=tk.CENTER)
+        self.tree.column("certificate", width=110, anchor=tk.CENTER)
         
         scrollbar = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=scrollbar.set)
@@ -76,7 +78,8 @@ class BulkEntryTable(ttk.Frame):
             6: ["32 GB", "64 GB", "128 GB", "256 GB", "512 GB", "1 TB"], 
             7: ["CORE I3", "CORE I5", "CORE I7", "RYZEN 3", "RYZEN 5", "RYZEN 7", "PENTIUM GOLD", "CELERON", "M1", "M2"], 
             8: ["LIBERADO", "TELCEL", "MOVISTAR", "AT&T", "UNEFON", "BAIT"],
-            9: list(CERTIFICATES)
+            9: ["METAL", "VARIOS"],
+            10: list(CERTIFICATES)
         }
         if os.path.exists(self.options_file):
             try:
@@ -88,7 +91,11 @@ class BulkEntryTable(ttk.Frame):
                     return default_options
                 
                 loaded_dict = {int(k): v for k, v in loaded.items()}
-                loaded_dict[9] = list(CERTIFICATES)  # migra NORMAL viejo
+                if 10 not in loaded_dict:
+                    # Archivo viejo: el 9 era Certificado; ahora es Rubro
+                    # y Certificado pasó al 10.
+                    loaded_dict[9] = ["METAL", "VARIOS"]
+                loaded_dict[10] = list(CERTIFICATES)  # migra NORMAL viejo
                 return loaded_dict
                 
             except Exception:
@@ -106,7 +113,7 @@ class BulkEntryTable(ttk.Frame):
         except Exception as e:
             print(f"Error saving options: {e}")
 
-    def insert_item(self, item_id, article, brand, model, price, ram="", rom="", processor="", company="", certificate="SIN CERTIFICADO"):
+    def insert_item(self, item_id, article, brand, model, price, ram="", rom="", processor="", company="", certificate="SIN CERTIFICADO", rubro=""):
         item_id = str(item_id).upper()
         article = str(article).upper()
         brand = str(brand).upper()
@@ -115,12 +122,13 @@ class BulkEntryTable(ttk.Frame):
         rom = str(rom).upper()
         processor = str(processor).upper()
         company = str(company).upper()
+        rubro = str(rubro or "").upper()
         certificate = normalize_certificate(certificate)
         
         price_str = f"${parse_price(price):,.2f}"
         
         self.tree.insert("", tk.END, values=(
-            item_id, article, brand, model, price_str, ram, rom, processor, company, certificate
+            item_id, article, brand, model, price_str, ram, rom, processor, company, rubro, certificate
         ))
         
     def clear_table(self):
@@ -134,7 +142,8 @@ class BulkEntryTable(ttk.Frame):
             items.append({
                 "item_id": vals[0], "article": vals[1], "brand": vals[2], "model": vals[3],
                 "price": vals[4], "ram": vals[5], "rom": vals[6], "processor": vals[7],
-                "company": vals[8], "certificate": normalize_certificate(vals[9] if len(vals) > 9 else "SIN CERTIFICADO")
+                "company": vals[8], "rubro": vals[9] if len(vals) > 10 else "",
+                "certificate": normalize_certificate(vals[10] if len(vals) > 10 else (vals[9] if len(vals) > 9 else "SIN CERTIFICADO"))
             })
         return items
 
@@ -162,7 +171,7 @@ class BulkEntryTable(ttk.Frame):
         def save_edit(event=None):
             new_value = var.get().strip()
             
-            if col_index == 9:
+            if col_index == 10:
                 try:
                     new_value = normalize_certificate(new_value)
                 except ValueError:
@@ -182,7 +191,7 @@ class BulkEntryTable(ttk.Frame):
             values[col_index] = new_value
             self.tree.item(row_id, values=values)
             
-            if col_index in self.dropdown_options and col_index != 9:
+            if col_index in self.dropdown_options and col_index not in (9, 10):
                 if new_value not in self.dropdown_options[col_index]:
                     self.dropdown_options[col_index].append(new_value)
                     self.save_options() 
@@ -211,6 +220,8 @@ class BulkEntryTable(ttk.Frame):
         """Actualiza la columna de certificado para todos los registros en la tabla."""
         for child in self.tree.get_children():
             vals = list(self.tree.item(child, "values"))
-            if len(vals) >= 10:
+            if len(vals) >= 11:
+                vals[10] = normalize_certificate(new_cert)
+            elif len(vals) == 10:
                 vals[9] = normalize_certificate(new_cert)
             self.tree.item(child, values=vals)

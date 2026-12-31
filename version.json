@@ -1,6 +1,6 @@
 {
-  "version": "2.5.2",
-  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.2/ValoraMas_Preciadores.zip",
-  "sha256": "7c43d5f44979845c8f79e84fa10aae67d13d1d9f8521f261b6550ae6f0664939",
-  "notes": "v2.5.2 corrige PDF sin certificado y generación desde .exe compilado."
+  "version": "2.5.4",
+  "url": "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.4/ValoraMas_Preciadores.zip",
+  "sha256": "a1789cd9dde2ae40dcc950cc60d0e4c7fca1c6e4d05794f561965ce4f284b5f1",
+  "notes": "v2.5.4: acceso directo al escritorio real de Windows (OneDrive/Escritorio) al compilar y en la primera ejecución del exe, con icono y sin duplicar; etiqueta sin certificado ofrece agregarlo e IDs duplicados metal/varios se conservan."
 }

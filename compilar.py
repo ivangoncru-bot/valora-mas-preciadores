@@ -54,6 +54,18 @@ def compilar_app():
         print("[ERROR] El .exe compilado no generó el PDF de autoprueba. Revisa pdf_error.log junto al .exe")
         return 1
     print(f"Autoprueba PDF del .exe: OK ({test_pdf})")
+    if "--no-shortcut" not in sys.argv:
+        try:
+            sys.path.insert(0, root)
+            from src.logic.desktop_shortcut import ensure_shortcut_on_first_run
+            shortcut = ensure_shortcut_on_first_run(
+                exe, icon_path=os.path.join(root, "assets", "icon.ico"),
+                marker_dir=os.path.dirname(exe))
+            if shortcut:
+                print(f"Acceso directo en el escritorio: {shortcut}")
+        except Exception as exc:
+            print(f"[AVISO] No se creó el acceso directo: {exc}")
+            print("Se intentará de nuevo en la primera ejecución del .exe.")
     print("\nListo: dist/ValoraMas_Preciadores/ValoraMas_Preciadores.exe")
     print("Para distribuir, comprime TODA la carpeta dist/ValoraMas_Preciadores.")
     return 0

@@ -1,8 +1,8 @@
 """Genera version.json para el repo ivangoncru-bot/valora-mas-preciadores a partir del zip de la nueva versión.
 
 Uso:
-    py generar_manifiesto.py ValoraMas_Preciadores_v2.5.2.zip ^
-        https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.2/ValoraMas_Preciadores.zip ^
+    py generar_manifiesto.py ValoraMas_Preciadores_v2.5.4.zip ^
+        https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.4/ValoraMas_Preciadores.zip ^
         "Notas de la versión"
 
 La versión se lee de src/version.py. Sube el zip a GitHub Releases del repo

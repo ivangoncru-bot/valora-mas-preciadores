@@ -32,6 +32,7 @@ exe = EXE(
     name="ValoraMas_Preciadores", debug=False,
     bootloader_ignore_signals=False, strip=False, upx=False,
     console=False, disable_windowed_traceback=False,
+    icon="assets/icon.ico",
     argv_emulation=False, target_arch=None,
     codesign_identity=None, entitlements_file=None,
 )

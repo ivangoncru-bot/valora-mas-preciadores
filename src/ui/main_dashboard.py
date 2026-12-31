@@ -10,12 +10,12 @@ import threading
 from datetime import datetime
 
 from src.logic.financial_calculator import normalize_certificate, parse_price
-from src.paths import app_dir, documents_dir
+from src.paths import app_dir, documents_dir, resource_path
 from src.version import APP_VERSION
 
 from src.ui.components.bulk_entry_table import BulkEntryTable
 from src.ui.components.control_panel import ControlPanel
-from src.data.database_manager import DatabaseManager
+from src.data.database_manager import DatabaseManager, rubro_matches
 
 def write_error_log(exc, filename="crash_report.log"):
     log_file = os.path.join(app_dir(), filename)
@@ -61,40 +61,26 @@ class MainDashboard(tk.Tk):
         messagebox.showerror("Error", f"Ocurrió un error: {exc_value}\n\nDetalle en: {log_file}", parent=self)
 
     def _check_shortcut(self):
+        """Primera ejecución del .exe: acceso directo en el escritorio real.
+
+        Sin preguntar y sin duplicar: si ya existe se actualiza destino e
+        icono; si el usuario lo borró, no se recrea en cada arranque.
+        """
         if not getattr(sys, 'frozen', False):
             return
-            
-        desktop = os.path.join(os.environ['USERPROFILE'], 'Desktop')
-        shortcut_path = os.path.join(desktop, "ValoraMas_Preciadores.lnk")
-        
-        if not os.path.exists(shortcut_path):
-            if messagebox.askyesno("Acceso Directo", "¿Deseas crear un acceso directo en tu escritorio para abrir el programa más rápido?"):
-                self._create_desktop_shortcut(shortcut_path, sys.executable)
-
-    def _create_desktop_shortcut(self, shortcut_path, target_exe):
-        import subprocess
-        
-        work_dir = os.path.dirname(target_exe)
-        vbs_script = f'''
-Set ws = CreateObject("WScript.Shell")
-Set shortcut = ws.CreateShortcut("{shortcut_path}")
-shortcut.TargetPath = "{target_exe}"
-shortcut.WorkingDirectory = "{work_dir}"
-shortcut.IconLocation = "{target_exe},0"
-shortcut.Save
-'''
-        vbs_path = os.path.join(os.environ['TEMP'], "shortcut_valora.vbs")
-        with open(vbs_path, "w", encoding="utf-8") as f:
-            f.write(vbs_script)
-        
         try:
-            subprocess.run(["cscript.exe", "/nologo", vbs_path], creationflags=0x08000000)
-            messagebox.showinfo("Éxito", "El acceso directo fue creado en tu escritorio exitosamente.")
-        except Exception as e:
-            print(f"Error al crear acceso directo: {e}")
-        finally:
-            if os.path.exists(vbs_path):
-                os.remove(vbs_path)
+            from src.logic.desktop_shortcut import ensure_shortcut_on_first_run
+            ensure_shortcut_on_first_run(
+                sys.executable,
+                icon_path=resource_path(os.path.join("assets", "icon.ico")),
+                marker_dir=app_dir())
+        except Exception as exc:
+            try:
+                with open(os.path.join(app_dir(), "shortcut_error.log"),
+                          "a", encoding="utf-8") as f:
+                    f.write(f"{datetime.now().isoformat()} {exc}\n")
+            except OSError:
+                pass
 
     def _create_layout(self):
         # 1. Top Frame: Database Import
@@ -165,7 +151,10 @@ shortcut.Save
                 self.db_status_label.config(text=f"Estado: 🟢 Base lista ({total} artículos)")
                 messagebox.showinfo("Importación",
                     f"Se cargaron {total} artículos.\n"
-                    f"Duplicados: {sm.get('duplicados',0)} · Sin precio válido: {sm.get('sin_precio',0)} · "
+                    f"IDs duplicados en otro rubro (se conservan y se preguntará cuál al buscarlos): "
+                    f"{sm.get('ids_duplicados',0)} · "
+                    f"Repetidos en el mismo rubro (manda el último): {sm.get('duplicados_mismo_rubro',0)} · "
+                    f"Sin precio válido: {sm.get('sin_precio',0)} · "
                     f"Omitidos: {sm.get('omitidos',0)}")
             elif total == 0:
                 self.db_status_label.config(text="Estado: 🟡 El archivo no trajo artículos válidos; se conservó la base anterior.")
@@ -176,32 +165,104 @@ shortcut.Save
         self.after(150, poll)
 
     def _add_scanned_item(self, warn=True):
+        """Agrega el ID del buscador; True si se agregó.
+
+        Si el ID existe en dos rubros (metal y varios) pregunta cuál
+        es en un diálogo; cancelar no agrega nada.
+        """
         scanned_id = self.id_entry.get().strip()
         if not scanned_id:
             return False
+        status = self._add_by_id(scanned_id, warn=warn, ask_duplicate=True)
+        if status == "agregado":
+            self.id_entry.delete(0, tk.END); self.id_entry.focus()
+            return True
+        if status == "no_encontrado":
+            self.id_entry.delete(0, tk.END); self.id_entry.focus()
+        return False
+
+    def _add_by_id(self, scanned_id, warn=True, ask_duplicate=True,
+                   rubro_hint=""):
+        """Busca y agrega un ID. Devuelve el estado, sin trabarse:
+
+        "agregado", "no_encontrado", "ambiguo" (duplicado sin elegir),
+        "cancelado" o "sin_precio". En pegado masivo se llama con
+        ask_duplicate=False para no abrir un diálogo por renglón: los
+        ambiguos se marcan y se reportan al final.
+        """
         if not self.db.is_loaded:
             if warn: messagebox.showwarning("Atención", "Primero debes importar el archivo de inventario.")
-            return False
-        item_data = self.db.get_item_data(scanned_id)
-        if not item_data:
+            return "sin_base"
+        candidates = self.db.get_item_candidates(scanned_id)
+        if not candidates:
             if warn:
                 messagebox.showwarning("No encontrado",
                     f"El ID {scanned_id} no está en el inventario. No se agregó ninguna etiqueta.")
-            self.id_entry.delete(0, tk.END); self.id_entry.focus()
-            return False
+            return "no_encontrado"
+        if len(candidates) == 1:
+            item_data = candidates[0]
+        elif rubro_hint:
+            match = [c for c in candidates if rubro_matches(c, rubro_hint)]
+            if len(match) != 1:
+                return "ambiguo"
+            item_data = match[0]
+        elif ask_duplicate:
+            item_data = self._choose_duplicate_item(scanned_id, candidates)
+            if item_data is None:
+                return "cancelado"
+        else:
+            return "ambiguo"
         try:
             price = parse_price(item_data.get("price", 0))
         except ValueError:
             if warn: messagebox.showwarning("Sin precio", f"El ID {scanned_id} no tiene precio válido; no se agregó.")
-            return False
+            return "sin_precio"
         self.entry_table.insert_item(
             item_id=scanned_id, article=item_data.get("article", ""),
             brand=item_data.get("brand", ""), model=item_data.get("model", ""),
             price=price, ram=item_data.get("ram", ""), rom=item_data.get("rom", ""),
             processor=item_data.get("processor", ""), company=item_data.get("company", ""),
-            certificate=item_data.get("certificate") or self.control_panel.cert_var.get())
-        self.id_entry.delete(0, tk.END); self.id_entry.focus()
-        return True
+            certificate=item_data.get("certificate") or self.control_panel.cert_var.get(),
+            rubro=item_data.get("rubro", ""))
+        return "agregado"
+
+    def _choose_duplicate_item(self, scanned_id, candidates):
+        """Diálogo modal: el ID existe en más de un rubro, ¿cuál es?"""
+        dialog = tk.Toplevel(self)
+        dialog.title(f"ID {scanned_id} duplicado")
+        dialog.transient(self)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+        ttk.Label(dialog, padding=10, text=(
+            f"El ID {scanned_id} existe en {len(candidates)} rubros.\n"
+            "Elige cuál artículo quieres etiquetar:")).pack(anchor=tk.W)
+        choice = tk.IntVar(value=0)
+        for index, item in enumerate(candidates):
+            label = (f"{item.get('rubro') or 'SIN RUBRO'} — "
+                     f"{item.get('article', '')} {item.get('brand', '')} "
+                     f"{item.get('model', '')} — ${float(item.get('price', 0)):,.2f}")
+            ttk.Radiobutton(dialog, text=label, variable=choice,
+                            value=index).pack(anchor=tk.W, padx=16, pady=2)
+        result = {"item": None}
+        def accept():
+            result["item"] = candidates[choice.get()]
+            dialog.destroy()
+        def cancel():
+            dialog.destroy()
+        buttons = ttk.Frame(dialog, padding=10)
+        buttons.pack(fill=tk.X)
+        ttk.Button(buttons, text="Agregar este", command=accept).pack(side=tk.RIGHT, padx=4)
+        ttk.Button(buttons, text="Cancelar", command=cancel).pack(side=tk.RIGHT, padx=4)
+        dialog.bind("<Return>", lambda event: accept())
+        dialog.bind("<Escape>", lambda event: cancel())
+        dialog.protocol("WM_DELETE_WINDOW", cancel)
+        dialog.update_idletasks()
+        x = self.winfo_rootx() + max(0, (self.winfo_width() - dialog.winfo_width()) // 2)
+        y = self.winfo_rooty() + max(0, (self.winfo_height() - dialog.winfo_height()) // 2)
+        dialog.geometry(f"+{x}+{y}")
+        dialog.focus_set()
+        self.wait_window(dialog)
+        return result["item"]
 
     def _handle_ctrl_v(self, event):
         try:
@@ -218,21 +279,41 @@ shortcut.Save
             folios = portapapeles.strip().split('\n')
             agregados = 0
             no_encontrados = []
-            
+            ambiguos = []
+
             for folio in folios:
                 folio_limpio = folio.strip()
-                if folio_limpio:
-                    self.id_entry.delete(0, tk.END)
-                    self.id_entry.insert(0, folio_limpio)
-                    if self._add_scanned_item(warn=False):
-                        agregados += 1
-                    else:
-                        no_encontrados.append(folio_limpio)
-            
+                if not folio_limpio:
+                    continue
+                # Acepta "83" o "83\tMETAL" / "83;VARIOS" para elegir
+                # rubro desde el pegado; sin rubro, un ID duplicado no
+                # se agrega a ciegas: se marca como ambiguo.
+                parts = [part.strip() for part in
+                         folio_limpio.replace(";", "\t").split("\t")
+                         if part.strip()]
+                scanned_id = parts[0] if parts else ""
+                rubro_hint = " ".join(parts[1:]) if len(parts) > 1 else ""
+                status = self._add_by_id(scanned_id, warn=False,
+                                         ask_duplicate=False,
+                                         rubro_hint=rubro_hint)
+                if status == "agregado":
+                    agregados += 1
+                elif status == "ambiguo":
+                    ambiguos.append(scanned_id)
+                else:
+                    no_encontrados.append(scanned_id)
+
             self.id_entry.delete(0, tk.END)
-            extra = f"\nNo encontrados (no se agregaron): {', '.join(no_encontrados[:20])}" if no_encontrados else ""
+            extra = ""
+            if ambiguos:
+                extra += (f"\nIDs duplicados en metal/varios, NO agregados "
+                          f"(agrégalos uno por uno para elegir rubro, o pega "
+                          f"ID y rubro separados por tabulador): "
+                          f"{', '.join(ambiguos[:20])}")
+            if no_encontrados:
+                extra += f"\nNo encontrados (no se agregaron): {', '.join(no_encontrados[:20])}"
             messagebox.showinfo("Pegado Masivo", f"Se agregaron {agregados} folios.{extra}")
-            
+
         except tk.TclError:
             messagebox.showwarning("Portapapeles", "El portapapeles está vacío o no contiene texto.")
         except Exception as e:
@@ -272,7 +353,8 @@ shortcut.Save
             return
         enriched_data = []
         for item in raw_data:
-            db_item = self.db.get_item_data(item["item_id"])
+            db_item = self.db.get_item_data(item["item_id"],
+                                            rubro=item.get("rubro"))
             if db_item:
                 item["kilataje"] = db_item.get("kilataje", "")
                 item["peso"] = db_item.get("peso", "")
@@ -289,7 +371,8 @@ shortcut.Save
                 "company": item.get("company", ""),
                 "kilataje": item.get("kilataje", ""),
                 "peso": item.get("peso", ""),
-                "certificate": item.get("certificate", "SIN CERTIFICADO")
+                "certificate": item.get("certificate", "SIN CERTIFICADO"),
+                "rubro": item.get("rubro", "")
             })
 
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")

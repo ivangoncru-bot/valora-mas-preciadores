@@ -70,6 +70,39 @@ class CanvasRenderer:
             return "LLEVAMÉ DE CONTADO Y CON CERTIFICADO"
         return "LLEVAMÉ DE CONTADO"
 
+
+    @staticmethod
+    def _offer_money(value):
+        # Exacto: sin centavos cuando es entero, con centavos si los trae.
+        return f"${value:,.0f}" if float(value).is_integer() else f"${value:,.2f}"
+
+    def _draw_certificate_offer(self, c, center_x, top_y, max_width, finances,
+                                heading_size, price_size, note_size, line_gap,
+                                note="NO INCLUIDO \u00b7 P\u00cdDELO EN CAJA"):
+        """Oferta de certificado para etiquetas SIN certificado.
+
+        Ocupa la caja izquierda que quedaba vac\u00eda. Dice \u00abAGREGA
+        CERTIFICADO\u00bb con el precio total b\u00e1sico/premium (la misma
+        l\u00f3gica de siempre: +5% / +10% sobre el precio base) y aclara
+        que no viene incluido: nunca dice que la prenda ya lo lleva,
+        no lleva sello ni \u00abPROTEGE TU PATRIMONIO\u00bb.
+        """
+        lines = [
+            ("AGREGA CERTIFICADO", heading_size, self.valora_orange),
+            (f"B\u00c1SICO: {self._offer_money(finances['total_basic'])}",
+             price_size, (0, 0, 0)),
+            (f"PREMIUM: {self._offer_money(finances['total_premium'])}",
+             price_size, (0, 0, 0)),
+            (note, note_size, self.valora_purple),
+        ]
+        y = top_y
+        for text, size, color in lines:
+            c.setFillColorRGB(*color)
+            self._draw_adaptive_text(c, center_x, y, text,
+                                     "Helvetica-Bold", size, max_width, "center")
+            y -= line_gap
+        c.setFillColorRGB(0, 0, 0)
+
     def _draw_adaptive_text(self, c, pos_x, pos_y, text, font_name, max_size, max_width, align="left"):
         f_size = max_size
         c.setFont(font_name, f_size)
@@ -284,6 +317,11 @@ class CanvasRenderer:
             c.drawString(ix + 1*mm, line_usado_y + 2*mm, "BÁS:")
             self._draw_adaptive_text(c, mid_x - 1*mm, line_usado_y + 4.5*mm, f"${finances['total_premium']:,.0f}", "Helvetica-Bold", 2.5, 6*mm, "right")
             self._draw_adaptive_text(c, mid_x - 1*mm, line_usado_y + 2*mm, f"${finances['total_basic']:,.0f}", "Helvetica-Bold", 2.5, 6*mm, "right")
+        else:
+            self._draw_certificate_offer(
+                c, x + width/4, line_ribbon_bottom_y - 2.2*mm,
+                (width/2) - 2*mm, finances, heading_size=3, price_size=3,
+                note_size=2.4, line_gap=2.7*mm, note="NO INCLUIDO")
 
         c.setFillColorRGB(0, 0, 0)
         c.setFont("Helvetica-Bold", 3.5)
@@ -409,6 +447,11 @@ class CanvasRenderer:
             c.drawString(ix + 2*mm, line_usado_y + 4*mm, "BÁSICO:")
             self._draw_adaptive_text(c, mid_x - 2*mm, line_usado_y + 9*mm, f"${finances['total_premium']:,.2f}", "Helvetica-Bold", 6, 12*mm, "right")
             self._draw_adaptive_text(c, mid_x - 2*mm, line_usado_y + 4*mm, f"${finances['total_basic']:,.2f}", "Helvetica-Bold", 6, 12*mm, "right")
+        else:
+            self._draw_certificate_offer(
+                c, x + width/4, line_ribbon_bottom_y - 6*mm,
+                (width/2) - 4*mm, finances, heading_size=7, price_size=7.5,
+                note_size=5, line_gap=6*mm)
 
         c.setFillColorRGB(0, 0, 0)
         c.setFont("Helvetica-Bold", 7.5)
@@ -529,8 +572,13 @@ class CanvasRenderer:
         
             self._draw_adaptive_text(c, mid_x - 2*mm, y_footer + 5*mm, f"${finances['total_premium']:,.2f}", "Helvetica-Bold", 8.5, 20*mm, "right")
             self._draw_adaptive_text(c, mid_x - 2*mm, y_footer + 1.5*mm, f"${finances['total_basic']:,.2f}", "Helvetica-Bold", 8.5, 20*mm, "right")
+        else:
+            self._draw_certificate_offer(
+                c, x + (width * 0.42)/2, y_ribbon - 7*mm,
+                (width * 0.42) - 4*mm, finances, heading_size=10,
+                price_size=10, note_size=7.5, line_gap=6.5*mm)
 
-        # Sin certificado no se entra al bloque anterior que ponía negro;
+        # Sin certificado la oferta ya deja el color en negro;
         # sin esto el precio/apartado quedaban en blanco sobre blanco.
         c.setFillColorRGB(0, 0, 0)
         c.setFont("Helvetica-Bold", 13)
@@ -667,6 +715,11 @@ class CanvasRenderer:
         if self._has_certificate and os.path.exists(self.sello_path):
             sello_size = 11*mm
             c.drawImage(self.sello_path, x + (w_left - sello_size)/2, spec_box_y + 1*mm, width=sello_size, height=sello_size, preserveAspectRatio=True, mask='auto')
+        elif not self._has_certificate:
+            self._draw_certificate_offer(
+                c, x + w_left/2, spec_box_y + 10.6*mm, w_left - 2*mm,
+                finances, heading_size=5, price_size=5.5, note_size=4.5,
+                line_gap=3.1*mm, note="NO INCLUIDO")
 
         c.setDash(1, 1.5)
         c.line(x + w_left, spec_box_y + 8.5*mm, x + width, spec_box_y + 8.5*mm)
@@ -732,12 +785,17 @@ class CanvasRenderer:
         c.setStrokeColorRGB(0.65, 0.65, 0.65)
         c.rect(x, y, width, height)
 
-        y_ribbon_top = y + 61 * mm       
-        y_caract = y + 39 * mm
-        y_table_hdr = y + 33 * mm
-        y_rom = y + 25.5 * mm
-        y_ram = y + 18 * mm
+        y_ribbon_top = y + 61 * mm
+        # Sin certificado se comprime un poco la tabla de
+        # caracteristicas para que quepa la franja de oferta entre el
+        # precio y CARACTERISTICAS (este tamano no tiene caja izquierda).
+        offer = not self._has_certificate
+        y_caract = y + (36 if offer else 39) * mm
+        y_table_hdr = y + (30.5 if offer else 33) * mm
+        y_rom = y + (24 if offer else 25.5) * mm
+        y_ram = y + (17.5 if offer else 18) * mm
         y_barcode = y + 3.5 * mm
+        y_price_row = y + (49.5 if offer else 48) * mm
         
         mid_x = x + (width * 0.55)
 
@@ -762,14 +820,24 @@ class CanvasRenderer:
         c.setFont("Helvetica-Bold", 9) 
         c.setFillColorRGB(0, 0, 0)
         
-        c.drawString(x + 2*mm, y + 48*mm, "APÁRTAME:")
-        self._draw_adaptive_text(c, x + 21*mm, y + 48*mm, f"${finances['downpayment']:,.2f}", "Helvetica-Bold", 11.5, 23*mm)
+        c.drawString(x + 2*mm, y_price_row, "APÁRTAME:")
+        self._draw_adaptive_text(c, x + 21*mm, y_price_row, f"${finances['downpayment']:,.2f}", "Helvetica-Bold", 11.5, 23*mm)
 
-        c.drawString(x + width - 44*mm, y + 48*mm, "PAGOS DE:")
-        self._draw_adaptive_text(c, x + width - 2*mm, y + 48*mm, f"${finances['weekly_payment']:,.2f}", "Helvetica-Bold", 11.5, 23*mm, "right")
+        c.drawString(x + width - 44*mm, y_price_row, "PAGOS DE:")
+        self._draw_adaptive_text(c, x + width - 2*mm, y_price_row, f"${finances['weekly_payment']:,.2f}", "Helvetica-Bold", 11.5, 23*mm, "right")
 
         precio_str = f"${finances['final_price']:,.0f}"
-        self._draw_adaptive_text(c, x + width/2, y + 47*mm, precio_str, "Helvetica-Bold", 42, 38*mm, "center")
+        self._draw_adaptive_text(c, x + width/2, y_price_row - 1*mm, precio_str, "Helvetica-Bold", 42, 38*mm, "center")
+
+        if offer:
+            c.setFillColorRGB(*self.valora_orange)
+            self._draw_adaptive_text(
+                c, x + width/2, y_caract + 7*mm,
+                f"AGREGA CERTIFICADO: BÁSICO {self._offer_money(finances['total_basic'])}"
+                f" \u00b7 PREMIUM {self._offer_money(finances['total_premium'])}"
+                " \u00b7 NO INCLUIDO, PÍDELO EN CAJA",
+                "Helvetica-Bold", 8, width - 4*mm, "center")
+            c.setFillColorRGB(0, 0, 0)
 
         c.setFillColorRGB(*self.ribbon_color)
         c.rect(x, y_caract, width, 5.5*mm, fill=True, stroke=False) 
@@ -777,9 +845,9 @@ class CanvasRenderer:
         self._draw_adaptive_text(c, x + width/2, y_caract + 1.2*mm, "C A R A C T E R I S T I C A S", "Helvetica-Bold", 10, width, "center")
 
         c.setFillColorRGB(0.92, 0.92, 0.92)
-        c.rect(x, y_table_hdr, width, 6*mm, fill=True, stroke=False)
-        c.rect(x, y_rom, 15*mm, 7.5*mm, fill=True, stroke=False)
-        c.rect(x, y_ram, 15*mm, 7.5*mm, fill=True, stroke=False) 
+        c.rect(x, y_table_hdr, width, y_caract - y_table_hdr, fill=True, stroke=False)
+        c.rect(x, y_rom, 15*mm, y_table_hdr - y_rom, fill=True, stroke=False)
+        c.rect(x, y_ram, 15*mm, y_rom - y_ram, fill=True, stroke=False)
 
         c.setStrokeColorRGB(0.65, 0.65, 0.65)
         c.setLineWidth(1.5)

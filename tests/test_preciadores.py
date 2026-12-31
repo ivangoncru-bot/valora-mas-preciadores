@@ -89,10 +89,10 @@ class TestActualizador(unittest.TestCase):
             with open(manifest_path, encoding="utf-8") as fh:
                 manifest = json.load(fh)
             ok = up.validate_manifest(manifest, cfg)
-            self.assertEqual(ok["version"], "2.5.2")
+            self.assertEqual(ok["version"], "2.5.4")
             self.assertEqual(ok["url"],
-                "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.2/ValoraMas_Preciadores.zip")
-            self.assertTrue(up.is_newer(ok["version"], "2.5.1"))
+                "https://github.com/ivangoncru-bot/valora-mas-preciadores/releases/download/v2.5.4/ValoraMas_Preciadores.zip")
+            self.assertTrue(up.is_newer(ok["version"], "2.5.2"))
 
     def _zip(self, members):
         fd, path = tempfile.mkstemp(suffix=".zip"); os.close(fd)
@@ -168,6 +168,141 @@ class TestInventario(unittest.TestCase):
         self.assertIsNotNone(db.get_item_data("1"))
 
 
+class TestDuplicadosMetalVarios(unittest.TestCase):
+    def _csv(self, header, rows):
+        fd, path = tempfile.mkstemp(suffix=".csv"); os.close(fd)
+        with open(path, "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(header)
+            w.writerows(rows)
+        return path
+
+    def test_csv_rubro_conserva_ambos(self):
+        path = self._csv(
+            ["ID PRENDA", "DESCRIPCIÓN", "MARCA", "MODELO", "PRECIO", "RUBRO"],
+            [["83", "ANILLO", "NORMAL", "S/M", "3400", "METAL"],
+             ["83", "CELULAR", "SAMSUNG", "A54", "4500", "VARIOS"],
+             ["84", "TV", "LG", "X", "3000", "VARIOS"]])
+        db = DatabaseManager()
+        self.assertEqual(db.load_file(path), 3)
+        self.assertEqual(db.last_summary["ids_duplicados"], 1)
+        self.assertEqual(db.last_summary["duplicados_conservados"], 1)
+        candidates = db.get_item_candidates("83")
+        self.assertEqual([c["rubro"] for c in candidates], ["METAL", "VARIOS"])
+        self.assertEqual([c["price"] for c in candidates], [3400.0, 4500.0])
+        # get_item_data compatible: único sí, duplicado sin rubro no
+        # adivina, con rubro (o sinónimo) devuelve el correcto.
+        self.assertEqual(db.get_item_data("84")["article"], "TV")
+        self.assertIsNone(db.get_item_data("83"))
+        self.assertEqual(db.get_item_data("83", rubro="METAL")["article"], "ANILLO")
+        self.assertEqual(db.get_item_data("83", rubro="JOYERÍA")["article"], "ANILLO")
+        self.assertEqual(db.get_item_data("83", category="VARIOS")["article"], "CELULAR")
+        self.assertIsNone(db.get_item_data("83", rubro="DEPORTES"))
+        self.assertIsNone(db.get_item_data("999"))
+        self.assertTrue(db.has_duplicate_id("83"))
+        self.assertFalse(db.has_duplicate_id("84"))
+
+    def test_columnas_categoria_tipo_departamento(self):
+        for column, metal, varios in (
+                ("CATEGORÍA", "JOYERÍA", "ELECTRÓNICA"),
+                ("TIPO", "METAL", "VARIOS"),
+                ("DEPARTAMENTO", "ALHAJAS", "VARIOS")):
+            path = self._csv(
+                ["ID PRENDA", "DESCRIPCIÓN", "MARCA", "MODELO", "PRECIO", column],
+                [["83", "ANILLO", "NORMAL", "S/M", "3400", metal],
+                 ["83", "CELULAR", "SAMSUNG", "A54", "4500", varios]])
+            db = DatabaseManager()
+            self.assertEqual(db.load_file(path), 2, column)
+            self.assertEqual(
+                [c["rubro"] for c in db.get_item_candidates("83")],
+                ["METAL", "VARIOS"], column)
+
+    def test_sin_columna_rubro_se_infiere(self):
+        path = self._csv(
+            ["ID PRENDA", "DESCRIPCIÓN", "MARCA", "MODELO", "PRECIO"],
+            [["83", "ANILLO ORO 14K", "NORMAL", "S/M", "3400"],
+             ["83", "CELULAR", "SAMSUNG", "A54", "4500"],
+             ["90", "CADENA DE BICICLETA", "S/M", "S/M", "500"],
+             ["90", "PULSERA PLATA", "S/M", "S/M", "900"]])
+        db = DatabaseManager()
+        self.assertEqual(db.load_file(path), 4)
+        self.assertEqual([c["rubro"] for c in db.get_item_candidates("83")],
+                         ["METAL", "VARIOS"])
+        self.assertEqual([c["rubro"] for c in db.get_item_candidates("90")],
+                         ["VARIOS", "METAL"])
+
+    def test_mismo_rubro_manda_el_ultimo(self):
+        path = self._csv(
+            ["ID PRENDA", "DESCRIPCIÓN", "MARCA", "MODELO", "PRECIO", "RUBRO"],
+            [["83", "ANILLO", "NORMAL", "S/M", "3400", "METAL"],
+             ["83", "ANILLO", "NORMAL", "S/M", "3500", "JOYERIA"]])
+        db = DatabaseManager()
+        self.assertEqual(db.load_file(path), 1)
+        self.assertEqual(db.last_summary["duplicados_mismo_rubro"], 1)
+        self.assertEqual(db.get_item_data("83")["price"], 3500.0)
+
+    def test_excel_hojas_metal_y_varios(self):
+        import pandas as pd
+        fd, path = tempfile.mkstemp(suffix=".xlsx"); os.close(fd)
+        cols = ["ID PRENDA", "DESCRIPCIÓN", "MARCA", "MODELO", "PRECIO"]
+        with pd.ExcelWriter(path) as writer:
+            pd.DataFrame([["83", "ANILLO", "NORMAL", "S/M", "3400"]],
+                         columns=cols).to_excel(writer, sheet_name="Metal", index=False)
+            pd.DataFrame([["83", "CELULAR", "SAMSUNG", "A54", "4500"]],
+                         columns=cols).to_excel(writer, sheet_name="Varios", index=False)
+        db = DatabaseManager()
+        self.assertEqual(db.load_file(path), 2)
+        self.assertEqual([c["rubro"] for c in db.get_item_candidates("83")],
+                         ["METAL", "VARIOS"])
+
+    def test_excel_columna_departamento(self):
+        import pandas as pd
+        fd, path = tempfile.mkstemp(suffix=".xlsx"); os.close(fd)
+        pd.DataFrame(
+            [["83", "ANILLO", "NORMAL", "S/M", "3400", "METAL"],
+             ["83", "CELULAR", "SAMSUNG", "A54", "4500", "VARIOS"]],
+            columns=["ID PRENDA", "DESCRIPCIÓN", "MARCA", "MODELO",
+                     "PRECIO", "DEPARTAMENTO"]).to_excel(path, index=False)
+        db = DatabaseManager()
+        self.assertEqual(db.load_file(path), 2)
+        self.assertEqual(db.get_item_data("83", rubro="VARIOS")["price"], 4500.0)
+
+    def test_ui_ambiguo_no_agrega_y_dialogo_elige(self):
+        # Sin ventana: se prueba la lógica de _add_by_id con dobles.
+        from src.ui.main_dashboard import MainDashboard
+        path = self._csv(
+            ["ID PRENDA", "DESCRIPCIÓN", "MARCA", "MODELO", "PRECIO", "RUBRO"],
+            [["83", "ANILLO", "NORMAL", "S/M", "3400", "METAL"],
+             ["83", "CELULAR", "SAMSUNG", "A54", "4500", "VARIOS"]])
+        dash = object.__new__(MainDashboard)
+        dash.db = DatabaseManager()
+        self.assertEqual(dash.db.load_file(path), 2)
+        inserted = []
+        dash.entry_table = type("T", (), {
+            "insert_item": lambda self, **kw: inserted.append(kw)})()
+        dash.control_panel = type("C", (), {
+            "cert_var": type("V", (), {"get": lambda self: "SIN CERTIFICADO"})()})()
+        # Pegado masivo (ask_duplicate=False): ambiguo, no agrega.
+        self.assertEqual(dash._add_by_id("83", warn=False, ask_duplicate=False),
+                         "ambiguo")
+        self.assertEqual(inserted, [])
+        # Con rubro en el pegado sí agrega el correcto.
+        self.assertEqual(dash._add_by_id("83", warn=False, ask_duplicate=False,
+                                         rubro_hint="VARIOS"), "agregado")
+        self.assertEqual(inserted[-1]["rubro"], "VARIOS")
+        # Búsqueda individual: el diálogo decide (aquí elige metal).
+        dash._choose_duplicate_item = lambda scanned_id, candidates: candidates[0]
+        self.assertEqual(dash._add_by_id("83", warn=False, ask_duplicate=True),
+                         "agregado")
+        self.assertEqual(inserted[-1]["rubro"], "METAL")
+        # Cancelar el diálogo no agrega nada.
+        dash._choose_duplicate_item = lambda scanned_id, candidates: None
+        self.assertEqual(dash._add_by_id("83", warn=False, ask_duplicate=True),
+                         "cancelado")
+        self.assertEqual(len(inserted), 2)
+
+
+
 class TestPDF(unittest.TestCase):
     def test_todos_los_tamanos(self):
         from src.pdf_engine.core.canvas_renderer import CanvasRenderer
@@ -203,9 +338,17 @@ class TestPDF(unittest.TestCase):
                                      for pg in PdfReader(out).pages)
                     if debe:
                         self.assertTrue("CON CERTIFICADO" in text or "PREM:" in text, (size, cert, text))
+                        # Con certificado no se ofrece: ya lo lleva.
+                        self.assertNotIn("AGREGA CERTIFICADO", text, (size, cert, text))
+                        self.assertNotIn("NO INCLUIDO", text, (size, cert, text))
                     else:
-                        for bad in ("CON CERTIFICADO", "PREMIUM", "BÁSICO",
-                                    "BASICO", "PREM:", "BÁS:", "PROTEGE"):
+                        # Sin certificado: la caja izquierda ofrece
+                        # agregarlo con precios, sin decir que ya lo lleva.
+                        for expected in ("AGREGA CERTIFICADO", "BÁSICO",
+                                         "PREMIUM", "NO INCLUIDO",
+                                         "$8,925", "$9,350"):
+                            self.assertIn(expected, text, (size, cert, expected, text))
+                        for bad in ("CON CERTIFICADO", "PROTEGE"):
                             self.assertNotIn(bad, text, (size, cert, bad))
 
 
@@ -232,8 +375,13 @@ class TestPDF(unittest.TestCase):
                     self.assertIn(expected, text, (size, expected, text))
                 if size not in ("CELULARES", "COMPUTO"):
                     self.assertIn("8 Sem", text, (size, text))
-                for bad in ("CON CERTIFICADO", "PREMIUM", "BASICO",
-                            "PROTEGE TU PATRIMONIO"):
+                # Oferta en la caja izquierda: 3400 +5% / +10%.
+                for expected in ("AGREGA CERTIFICADO", "BÁSICO: $3,570",
+                                 "PREMIUM: $3,740", "NO INCLUIDO"):
+                    if size == "COMPUTO":
+                        expected = expected.replace(": $", " $")
+                    self.assertIn(expected, text, (size, expected, text))
+                for bad in ("CON CERTIFICADO", "PROTEGE TU PATRIMONIO"):
                     self.assertNotIn(bad, text, (size, bad, text))
                 if size in ("1/8", "1/4", "1/2", "1"):
                     stream = reader.pages[0].get_contents().get_data().decode("latin1")
